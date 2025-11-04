@@ -1,0 +1,134 @@
+﻿@model IEnumerable<PaginationApplication.Models.Event>
+
+@{
+    ViewData["Title"] = "Events - Paginated View";
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h2>@ViewData["Title"]</h2>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Event Pagination Containers in 4 columns -->
+        <div class="col-md-3">
+            <div id="pagination-container1"></div>
+        </div>
+
+        <div class="col-md-3">
+            <div id="pagination-container2"></div>
+        </div>
+
+        <div class="col-md-3">
+            <div id="pagination-container3"></div>
+        </div>
+
+        <div class="col-md-3">
+            <div id="pagination-container4"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- Include the EventPaginationPlugin -->
+    <script src="~/js/EventPaginationPlugin.bundle.js"></script>
+
+    <script type="text/javascript">
+        // Hold plugin instances
+        let eventPaginationInstances = {};
+
+        // Serialize events from backend
+        let originalEvents = @Html.Raw(Json.Serialize(Model));
+
+        $(document).ready(function () {
+            initializePagination();
+        });
+
+        function initializePagination() {
+            try {
+                // Base options for all containers
+                const baseOptions = {
+                    initialPageIndex: getInitialPageFromUrl(),
+                    subsequentChunkSize: 3,
+                    showSearch: true,
+                    showFilters: true,
+                    showPaginationInfo: true,
+                    showChunkSizeControl: true,
+                    showGoToPage: true,
+                    debounceSearchMs: 500,
+                    onPageChange: function (data) {
+                        console.log('Page changed:', data);
+                        if (document.getElementById('enable-analytics')?.checked) {
+                            trackPaginationEvent(data);
+                        }
+                        updateUrlWithCurrentPage(data.currentPage);
+                    },
+                    onEventUpdate: function (data) {
+                        console.log('Events updated:', data);
+                        if (document.getElementById('enable-analytics')?.checked) {
+                            trackFilterEvent(data);
+                        }
+                    },
+                    onError: function (data) {
+                        console.error('Plugin error:', data);
+                        showErrorMessage(data.message || 'An error occurred');
+                    },
+                    strings: {
+                        search: 'Search events...',
+                        noEvents: 'No events found matching your criteria',
+                        loading: 'Loading events...',
+                        previous: 'Previous',
+                        next: 'Next',
+                        goToPage: 'Page',
+                        itemsPerPage: 'Items per page',
+                        showing: 'Showing',
+                        of: 'of',
+                        page: 'Page'
+                    }
+                };
+
+                // Initialize four independent instances
+                eventPaginationInstances.container1 = EventPaginationPlugin.create('#pagination-container1', originalEvents, baseOptions);
+                eventPaginationInstances.container2 = EventPaginationPlugin.create('#pagination-container2', originalEvents, baseOptions);
+                eventPaginationInstances.container3 = EventPaginationPlugin.create('#pagination-container3', originalEvents, baseOptions);
+                eventPaginationInstances.container4 = EventPaginationPlugin.create('#pagination-container4', originalEvents, baseOptions);
+
+                console.log('EventPaginationPlugin initialized successfully for all containers');
+            } catch (error) {
+                console.error('Failed to initialize EventPaginationPlugin:', error);
+                showErrorMessage('Failed to load events. Please refresh the page.');
+            }
+        }
+
+        // Utility functions for URL and analytics
+        function getInitialPageFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const page = parseInt(urlParams.get('page')) || 1;
+            return Math.max(0, page - 1); // Convert to 0-based index
+        }
+
+        function updateUrlWithCurrentPage(currentPage) {
+            if (window.history && window.history.replaceState) {
+                const url = new URL(window.location);
+                if (currentPage === 0) {
+                    url.searchParams.delete('page');
+                } else {
+                    url.searchParams.set('page', currentPage + 1);
+                }
+                window.history.replaceState({}, '', url);
+            }
+        }
+
+        // Handle browser back/forward navigation
+        window.addEventListener('popstate', function (event) {
+            const urlParams = new URLSearchParams(window.location.search);
+            const page = parseInt(urlParams.get('page')) || 1;
+            // Update all containers to same page (optional)
+            Object.values(eventPaginationInstances).forEach(instance => {
+                instance.goToPage(page - 1);
+            });
+        });
+    </script>
+}
